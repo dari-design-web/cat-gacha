@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>治癒系貓咪扭蛋機</title>
+    <style>
+        /* --- 基礎設定 --- */
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #fdf2f2;
+            font-family: "Microsoft JhengHei", sans-serif;
+            overflow: hidden;
+        }
+
+        /* --- 佈局容器 (現在震動加在這裡！) --- */
+        .machine-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            /* 預留一點空間給震動位移 */
+            padding: 10px; 
+        }
+
+        /* --- 貓咪耳朵 --- */
+        .machine-ears {
+            position: absolute;
+            top: -30px; 
+            width: 100%;
+            height: 100px;
+            z-index: 1; /* 在機器後面 */
+            display: flex;
+            justify-content: space-between;
+            padding: 0 50px; /* 稍微再拉開一點，配合寬度 */
+            box-sizing: border-box;
+        }
+
+        .ear {
+            width: 70px;
+            height: 80px;
+            background-color: #ffb7b7;
+            border: 8px solid #4a4a4a;
+            border-radius: 50% 50% 0 0;
+        }
+        
+        .ear.left { transform: rotate(-15deg); }
+        .ear.right { transform: rotate(15deg); }
+
+        /* --- 扭蛋機本體 --- */
+        .gacha-machine {
+            position: relative;
+            width: 320px;
+            height: 520px;
+            background-color: #ffb7b7;
+            border: 8px solid #4a4a4a;
+            border-radius: 120px 120px 40px 40px;
+            box-shadow: inset -15px -10px 0 rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* --- 玻璃櫥窗區 --- */
+        .glass-window {
+            width: 260px;
+            height: 240px;
+            background-color: #fff;
+            border: 6px solid #4a4a4a;
+            margin-top: 60px;
+            border-radius: 100px 100px 40px 40px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 5px 5px 20px rgba(0,0,0,0.15);
+            z-index: 2;
+        }
+
+        .glass-window::after {
+            content: '';
+            position: absolute;
+            top: 30px;
+            right: 40px;
+            width: 40px;
+            height: 120px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.1) 100%);
+            border-radius: 20px;
+            transform: rotate(20deg);
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        /* --- 扭蛋球樣式 --- */
+        .ball {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            border: 4px solid #4a4a4a;
+            position: absolute;
+            box-sizing: border-box;
+            box-shadow: inset -5px -5px 10px rgba(0,0,0,0.2);
+            overflow: hidden; 
+            flex-shrink: 0; /* 防止被擠壓 */
+        }
+        
+        .ball::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -10%; 
+            width: 120%;
+            height: 4px;
+            background-color: #4a4a4a;
+            opacity: 0.8;
+            transform: translateY(-50%) rotate(-15deg);
+        }
+
+        /* --- 操作區 --- */
+        .controls-area {
+            margin-top: 20px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 3;
+        }
+
+        .handle-base {
+            width: 180px;
+            height: 15px;
+            background-color: #e08e8e;
+            border-radius: 10px;
+            margin-bottom: -45px;
+            border: 3px solid #4a4a4a;
+        }
+
+        .handle {
+            width: 90px;
+            height: 90px;
+            background-color: #fff;
+            border: 6px solid #4a4a4a;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            z-index: 20;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.2);
+        }
+        
+        .handle::before {
+            content: '';
+            width: 60px;
+            height: 14px;
+            background-color: #4a4a4a;
+            border-radius: 7px;
+        }
+
+        .handle:active {
+            transform: scale(0.95);
+        }
+
+        /* --- 出球口 --- */
+        .exit-door {
+            width: 130px;
+            height: 80px;
+            background-color: #4a4a4a;
+            margin-top: 35px;
+            border-radius: 20px 20px 45px 45px;
+            position: relative;
+            z-index: 1;
+            /* 移除 Flex 排列，改用絕對定位控制球 */
+        }
+
+        .exit-door::after {
+            content: '';
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 110px;
+            height: 60px;
+            background-color: #333;
+            border-radius: 15px 15px 35px 35px;
+        }
+
+        .message {
+            margin-top: 25px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #555;
+            background-color: #fff;
+            padding: 10px 25px;
+            border-radius: 30px;
+            border: 3px solid #e08e8e;
+            box-shadow: 0 4px 0 #e6e6e6;
+            z-index: 20;
+        }
+
+        /* --- 動畫區 --- */
+        .shake-machine {
+            animation: shakeLR 0.1s infinite;
+        }
+
+        @keyframes shakeLR {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-4px) rotate(-1deg); }
+            75% { transform: translateX(4px) rotate(1deg); }
+            100% { transform: translateX(0); }
+        }
+
+        /* 掉球動畫 (修正版) */
+        @keyframes dropOut {
+            0% { 
+                transform: translateY(-40px) scale(0.8); 
+                opacity: 0; 
+            }
+            100% { 
+                transform: translateY(10px) scale(1); 
+                opacity: 1; 
+            }
+        }
+
+        /* --- 特效遮罩層 --- */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .result-container {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 飛到中間的球 */
+        .center-ball {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: 8px solid #4a4a4a;
+            position: relative;
+            box-shadow: 0 0 50px rgba(255,255,255,0.8);
+            transform: scale(0);
+            background-color: #fff;
+            overflow: hidden; 
+        }
+
+        .center-ball::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -10%;
+            width: 120%;
+            height: 8px;
+            background-color: #4a4a4a;
+            opacity: 0.8;
+            transform: translateY(-50%) rotate(-15deg);
+        }
+        
+        .center-ball::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 25px;
+            height: 12px;
+            background-color: rgba(255,255,255,0.6);
+            border-radius: 50%;
+            transform: rotate(-45deg);
+            z-index: 1;
+        }
+
+        .pop-open {
+            animation: popEffect 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popEffect {
+            0% { transform: scale(0.1) rotate(0deg); }
+            60% { transform: scale(1.2) rotate(180deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .prize-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5); 
+            opacity: 0;
+            width: 280px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.4s ease 0.3s;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .prize-content.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: auto;
+        }
+
+        .prize-text {
+            background: #fff;
+            padding: 15px 25px;
+            border-radius: 20px;
+            border: 4px solid #4a4a4a;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #4a4a4a;
+            text-align: center;
+            line-height: 1.5;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            white-space: normal;
+            word-wrap: break-word; 
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .close-btn {
+            margin-top: 15px;
+            padding: 10px 30px;
+            background: #ffb7b7;
+            border: 3px solid #4a4a4a;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            color: #333;
+            box-shadow: 0 4px 0 #c48b8b;
+            transition: transform 0.1s;
+        }
+        
+        .close-btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        .shine {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 60%);
+            z-index: -1;
+            animation: rotateShine 5s linear infinite;
+        }
+
+        @keyframes rotateShine {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 機器與耳朵的包裝容器 (加上 ID 方便 JS 控制震動) -->
+    <div class="machine-wrapper" id="machineWrapper">
+        
+        <div class="machine-ears">
+            <div class="ear left"></div>
+            <div class="ear right"></div>
+        </div>
+
+        <div class="gacha-machine" id="machine">
+            <div class="glass-window" id="window">
+                <!-- JS 會在這裡塞滿球 -->
+            </div>
+
+            <div class="controls-area">
+                <div class="handle-base"></div>
+                <div class="handle" id="spinBtn"></div>
+            </div>
+
+            <div class="exit-door" id="exit"></div>
+        </div>
+    </div>
+    
+    <div class="message" id="msg">✨ 點擊轉盤試試運氣 ✨</div>
+
+    <div class="overlay" id="resultOverlay">
+        <div class="shine"></div>
+        
+        <div class="result-container">
+            <div class="center-ball" id="resultBall"></div>
+            
+            <div class="prize-content" id="prizeContent">
+                <div class="prize-text" id="prizeText"></div>
+                <button class="close-btn" id="closeBtn">收下祝福</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 抓取最外層的 Wrapper
+        const machineWrapper = document.getElementById('machineWrapper');
+        const windowDiv = document.getElementById('window');
+        const spinBtn = document.getElementById('spinBtn');
+        const exitDoor = document.getElementById('exit');
+        const msgDisplay = document.getElementById('msg');
+        const resultOverlay = document.getElementById('resultOverlay');
+        const resultBall = document.getElementById('resultBall');
+        const prizeContent = document.getElementById('prizeContent');
+        const prizeText = document.getElementById('prizeText');
+        const closeBtn = document.getElementById('closeBtn');
+
+        const colors = ['#FF9AA2', '#FFB7B2', '#FFDAC1', '#E2F0CB', '#B5EAD7', '#C7CEEA', '#f4d1ff', '#ffd1dc'];
+
+        function initBalls() {
+            for (let i = 0; i < 25; i++) {
+                let ball = document.createElement('div');
+                ball.classList.add('ball');
+                ball.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                
+                ball.style.left = Math.random() * 200 + 'px';
+                ball.style.top = (Math.random() * 180 + 10) + 'px'; 
+                
+                let rotateDeg = Math.random() * 360;
+                ball.style.transform = `rotate(${rotateDeg}deg)`;
+                
+                ball.style.zIndex = Math.floor(Math.random() * 10);
+                
+                windowDiv.appendChild(ball);
+            }
+        }
+
+        let isSpinning = false;
+
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            isSpinning = true;
+            
+            msgDisplay.innerText = "扭蛋中... 🐱";
+            
+            spinBtn.style.transition = 'transform 0.8s';
+            spinBtn.style.transform = 'rotate(360deg)';
+            
+            // 改為震動整個 Wrapper，這樣耳朵也會動
+            machineWrapper.classList.add('shake-machine');
+
+            setTimeout(() => {
+                machineWrapper.classList.remove('shake-machine');
+                spinBtn.style.transition = 'none';
+                spinBtn.style.transform = 'rotate(0deg)';
+                dropBall();
+            }, 1000);
+        });
+
+        function dropBall() {
+            const prizeColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            let tempBall = document.createElement('div');
+            tempBall.classList.add('ball');
+            tempBall.style.backgroundColor = prizeColor;
+            
+            // 修正位置：強制絕對定位在出口中央
+            tempBall.style.position = 'absolute';
+            tempBall.style.left = '50%';
+            tempBall.style.marginLeft = '-27.5px'; // 55px 的一半，確保正中
+            tempBall.style.bottom = '15px';
+            tempBall.style.zIndex = '5'; // 確保在黑洞前面
+            
+            tempBall.style.animation = 'dropOut 0.5s ease-out forwards';
+            exitDoor.appendChild(tempBall);
+
+            setTimeout(() => {
+                resultOverlay.style.display = 'flex';
+                prizeContent.classList.remove('show');
+                resultBall.classList.remove('pop-open');
+                
+                resultBall.style.backgroundColor = prizeColor;
+                prizeText.innerText = "";
+                
+                requestAnimationFrame(() => {
+                    resultBall.classList.add('pop-open');
+                });
+
+                setTimeout(() => {
+                    generatePrize();
+                    prizeContent.classList.add('show');
+                }, 600);
+
+                tempBall.remove();
+
+            }, 800);
+        }
+
+        const prizes = [
+            "今日運勢：大吉 🌟\n宜：吃飽睡好",
+            "恭喜獲得\n✨ 無限罐罐兌換券 ✨\n(夢裡使用)",
+            "今日任務：\n去摸摸路邊的貓咪 🐱",
+            "別擔心\n一切都會好起來的 ❤️",
+            "財運爆棚！\n快去買張樂透試試 💰",
+            "適合發呆的一天\n看著雲朵飄過去 ☁️",
+            "隱藏版大獎！\n獲得空氣擁抱一個 🤗"
+        ];
+
+        function generatePrize() {
+            const text = prizes[Math.floor(Math.random() * prizes.length)];
+            prizeText.innerText = text;
+        }
+
+        closeBtn.addEventListener('click', () => {
+            resultOverlay.style.display = 'none';
+            isSpinning = false;
+            msgDisplay.innerText = "✨ 點擊轉盤試試運氣 ✨";
+        });
+
+        initBalls();
+
+    </script>
+</body>
+</html>
